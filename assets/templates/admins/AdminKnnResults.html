@@ -1,0 +1,22 @@
+{% extends 'admins/adminbase.html' %}
+
+{% block page_title %}KNN Benchmark — Stress Detection in IT Professionals{% endblock %}
+{% block topbar_title %}Physiological Dataset KNN Benchmark{% endblock %}
+
+{% block contents %}
+<div class="row">
+  <div class="col-md-2 col-sm-4"><div class="card-exec text-center"><div class="small text-muted">Accuracy</div><strong class="text-success">{{ accuracy|floatformat:4 }}</strong></div></div>
+  <div class="col-md-2 col-sm-4"><div class="card-exec text-center"><div class="small text-muted">Error Rate</div><strong class="text-danger">{{ classificationerror|floatformat:4 }}</strong></div></div>
+  <div class="col-md-2 col-sm-4"><div class="card-exec text-center"><div class="small text-muted">Sensitivity</div><strong>{{ sensitivity|floatformat:4 }}</strong></div></div>
+  <div class="col-md-2 col-sm-4"><div class="card-exec text-center"><div class="small text-muted">Specificity</div><strong>{{ Specificity|floatformat:4 }}</strong></div></div>
+  <div class="col-md-2 col-sm-4"><div class="card-exec text-center"><div class="small text-muted">False Pos.</div><strong>{{ fsp|floatformat:4 }}</strong></div></div>
+  <div class="col-md-2 col-sm-4"><div class="card-exec text-center"><div class="small text-muted">Precision</div><strong>{{ precision|floatformat:4 }}</strong></div></div>
+</div>
+
+<div class="card-exec">
+  <h5 class="font-weight-bold mb-3">Physiological Stress Dataset Sample</h5>
+  <div class="table-responsive" style="max-height: 520px; overflow-y: auto;">
+    {{ data|safe }}
+  </div>
+</div>
+{% endblock %}

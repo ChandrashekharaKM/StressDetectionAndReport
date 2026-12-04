@@ -1,0 +1,491 @@
+{% extends 'admins/adminbase.html' %}
+
+{% block page_title %}Live Camera &amp; CCTV Monitor — Stress Detection in IT Professionals{% endblock %}
+{% block topbar_title %}Live Laptop Camera &amp; CCTV Stress Monitoring{% endblock %}
+
+{% block extra_head %}
+<style>
+  .video-stage {
+    background: #0b1120;
+    border-radius: 10px;
+    min-height: 430px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .video-stage img {
+    width: 100%;
+    max-height: 520px;
+    object-fit: contain;
+    display: none;
+  }
+  .video-placeholder { color: #94a3b8; text-align: center; padding: 40px 20px; }
+  .alert-banner {
+    display: none;
+    background: #dc2626;
+    color: #fff;
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-weight: 700;
+    margin-bottom: 16px;
+  }
+  .prob-row { margin-bottom: 7px; font-size: 12.5px; }
+  .prob-track { height: 7px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+  .prob-fill { height: 100%; transition: width 0.2s ease; }
+</style>
+{% endblock %}
+
+{% block contents %}
+<div id="highStressAlertBanner" class="alert-banner">
+  <i class="fa fa-exclamation-triangle mr-2"></i>
+  SUSTAINED HIGH STRESS ALERT on <span id="alertCam">CAM-01</span>: <span id="alertPerson">Subject</span> stressed for <span id="alertSeconds">0.0</span>s!
+</div>
+
+<div class="row">
+  <div class="col-lg-8">
+    <div class="card-exec">
+      <div class="row">
+        <div class="col-md-4 mb-2">
+          <label class="font-weight-bold small">Input Source</label>
+          <select id="sourceType" class="form-control form-control-sm">
+            <option value="webcam" selected>Laptop Webcam (0)</option>
+            <option value="cctv">CCTV / IP Camera (RTSP / HTTP)</option>
+          </select>
+        </div>
+        <div class="col-md-8 mb-2">
+          <label class="font-weight-bold small">Device Index or CCTV Stream URL</label>
+          <input id="sourceInput" type="text" class="form-control form-control-sm" value="0" placeholder="0 or rtsp://192.168.1.10:554/stream1">
+        </div>
+      </div>
+
+      <div class="row mt-1">
+        <div class="col-md-3 mb-2">
+          <label class="font-weight-bold small">Camera ID</label>
+          <input id="cameraId" type="text" class="form-control form-control-sm" value="CAM-01">
+        </div>
+        <div class="col-md-3 mb-2">
+          <label class="font-weight-bold small">Conf. Threshold</label>
+          <input id="confThreshold" type="number" step="0.05" min="0.1" max="0.95" class="form-control form-control-sm" value="{{ confidence_threshold }}">
+        </div>
+        <div class="col-md-3 mb-2">
+          <label class="font-weight-bold small">Window (frames)</label>
+          <input id="windowSize" type="number" min="3" max="60" class="form-control form-control-sm" value="{{ smoothing_window }}">
+        </div>
+        <div class="col-md-3 mb-2">
+          <label class="font-weight-bold small">Alert After (s)</label>
+          <input id="alertDuration" type="number" min="2" max="120" class="form-control form-control-sm" value="{{ alert_duration }}">
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center justify-content-between mt-2 pt-2 border-top">
+        <div class="d-flex flex-wrap" style="gap: 8px;">
+          <button id="btnStartStream" type="button" class="btn btn-success btn-sm">
+            <i class="fa fa-play mr-1"></i> Start Camera
+          </button>
+          <button id="btnStopStream" type="button" class="btn btn-danger btn-sm" disabled>
+            <i class="fa fa-stop mr-1"></i> Stop
+          </button>
+          <button id="btnSnapEnroll" type="button" class="btn btn-outline-primary btn-sm" data-toggle="modal" data-target="#snapEnrollModal">
+            <i class="fa fa-user-plus mr-1"></i> Enroll Face from Live Feed
+          </button>
+          <button id="btnSavePreset" type="button" class="btn btn-outline-secondary btn-sm">
+            <i class="fa fa-bookmark mr-1"></i> Save Preset
+          </button>
+        </div>
+        {% if sources %}
+        <select id="presetSelector" class="form-control form-control-sm mt-2 mt-md-0" style="width:auto;">
+          <option value="">-- Load Saved Preset --</option>
+          {% for s in sources %}
+          <option value="{{ s.stream_url }}" data-type="{{ s.source_type }}" data-cam="{{ s.camera_id }}">{{ s.name }} ({{ s.camera_id }})</option>
+          {% endfor %}
+        </select>
+        {% endif %}
+      </div>
+      <div id="presetMsg" class="small mt-1"></div>
+    </div>
+
+    <!-- End-of-Day (EOD) & Scheduled Time Capture Card -->
+    <div class="card-exec" style="border-left: 4px solid #0284c7;">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+        <div>
+          <h6 class="font-weight-bold mb-0"><i class="fa fa-clock-o text-primary mr-1"></i> End-of-Day (EOD) &amp; Scheduled Capture Time</h6>
+          <small class="text-muted">Select a time window for automatic stress capture and optional EOD CEO report dispatch.</small>
+        </div>
+        <span id="schedBadge" class="pill pill-info">{{ scheduler_status.state_label|default:"Idle" }}</span>
+      </div>
+
+      <div class="row mt-2">
+        <div class="col-md-3 mb-2">
+          <label class="small font-weight-bold">Capture Mode</label>
+          <select id="schedMode" class="form-control form-control-sm">
+            <option value="scheduled" {% if schedule.schedule_mode == 'scheduled' %}selected{% endif %}>Scheduled EOD Window</option>
+            <option value="always" {% if schedule.schedule_mode == 'always' %}selected{% endif %}>Manual / Always</option>
+          </select>
+        </div>
+        <div class="col-md-2 mb-2">
+          <label class="small font-weight-bold">Start Time</label>
+          <input id="schedStart" type="time" class="form-control form-control-sm" value="{{ schedule.start_time|time:'H:i' }}">
+        </div>
+        <div class="col-md-2 mb-2">
+          <label class="small font-weight-bold">End Time</label>
+          <input id="schedEnd" type="time" class="form-control form-control-sm" value="{{ schedule.end_time|time:'H:i' }}">
+        </div>
+        <div class="col-md-2 mb-2">
+          <label class="small font-weight-bold">CEO Report Time</label>
+          <input id="schedCeoTime" type="time" class="form-control form-control-sm" value="{{ schedule.auto_ceo_report_time|time:'H:i' }}">
+        </div>
+        <div class="col-md-3 mb-2">
+          <label class="small font-weight-bold">CEO Email</label>
+          <input id="schedCeoEmail" type="email" class="form-control form-control-sm" value="{{ schedule.ceo_email }}">
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center justify-content-between mt-1 pt-2 border-top">
+        <div class="d-flex flex-wrap align-items-center" style="gap: 14px;">
+          <label class="small mb-0">
+            <input id="schedAutoCap" type="checkbox" {% if schedule.auto_capture_enabled %}checked{% endif %}>
+            Auto-Capture in Background at Scheduled Time
+          </label>
+          <label class="small mb-0">
+            <input id="schedAutoCeo" type="checkbox" {% if schedule.auto_send_ceo %}checked{% endif %}>
+            Auto-Send CEO Report at EOD Time
+          </label>
+        </div>
+        <div class="d-flex flex-wrap mt-2 mt-md-0" style="gap: 8px;">
+          <button id="btnArmSchedule" type="button" class="btn btn-outline-primary btn-sm">
+            <i class="fa fa-calendar-check-o mr-1"></i> Arm Live Auto-Start/Stop
+          </button>
+          <button id="btnSaveSchedule" type="button" class="btn btn-primary btn-sm">
+            <i class="fa fa-save mr-1"></i> Save Schedule
+          </button>
+        </div>
+      </div>
+      <div id="schedMsg" class="small mt-1"></div>
+    </div>
+
+    <div class="card-exec p-2">
+      <div class="video-stage">
+        <img id="mjpegFeed" alt="Live Stress Detection Video Feed">
+        <div id="videoPlaceholder" class="video-placeholder">
+          <i class="fa fa-video-camera fa-3x mb-3"></i>
+          <h5>Camera Ready</h5>
+          <p class="mb-0">Click <strong>Start Camera</strong> to stream annotated facial stress &amp; person identification.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card-exec">
+      <h5 class="font-weight-bold mb-2">Detected People in View</h5>
+      <div class="small text-muted mb-2">Status: <strong id="connStatus">Idle</strong></div>
+      <div id="detectedPeopleList" class="mb-3">
+        <div class="small text-muted">Waiting for stream...</div>
+      </div>
+
+      <hr>
+      <h6 class="font-weight-bold mb-2">Primary Face Emotion Probabilities</h6>
+      <div class="prob-row"><div class="d-flex justify-content-between"><span>Angry (High)</span><span id="p-angry">0%</span></div><div class="prob-track"><div id="b-angry" class="prob-fill" style="width:0%; background:#dc2626;"></div></div></div>
+      <div class="prob-row"><div class="d-flex justify-content-between"><span>Disgusted (High)</span><span id="p-disgusted">0%</span></div><div class="prob-track"><div id="b-disgusted" class="prob-fill" style="width:0%; background:#dc2626;"></div></div></div>
+      <div class="prob-row"><div class="d-flex justify-content-between"><span>Fearful (High)</span><span id="p-fearful">0%</span></div><div class="prob-track"><div id="b-fearful" class="prob-fill" style="width:0%; background:#dc2626;"></div></div></div>
+      <div class="prob-row"><div class="d-flex justify-content-between"><span>Sad (Moderate)</span><span id="p-sad">0%</span></div><div class="prob-track"><div id="b-sad" class="prob-fill" style="width:0%; background:#d97706;"></div></div></div>
+      <div class="prob-row"><div class="d-flex justify-content-between"><span>Surprised (Moderate)</span><span id="p-surprised">0%</span></div><div class="prob-track"><div id="b-surprised" class="prob-fill" style="width:0%; background:#d97706;"></div></div></div>
+      <div class="prob-row"><div class="d-flex justify-content-between"><span>Happy (Normal)</span><span id="p-happy">0%</span></div><div class="prob-track"><div id="b-happy" class="prob-fill" style="width:0%; background:#059669;"></div></div></div>
+      <div class="prob-row"><div class="d-flex justify-content-between"><span>Neutral (Normal)</span><span id="p-neutral">0%</span></div><div class="prob-track"><div id="b-neutral" class="prob-fill" style="width:0%; background:#059669;"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Enroll Snapshot Modal -->
+<div class="modal fade" id="snapEnrollModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-weight-bold">Enroll Person from Live Camera</h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="small font-weight-bold">Employee ID *</label>
+          <input id="snapEmpId" type="text" class="form-control form-control-sm" placeholder="e.g., EMP-001">
+        </div>
+        <div class="form-group">
+          <label class="small font-weight-bold">Full Name *</label>
+          <input id="snapFullName" type="text" class="form-control form-control-sm" placeholder="e.g., Shaan Verma">
+        </div>
+        <div class="form-group">
+          <label class="small font-weight-bold">Email</label>
+          <input id="snapEmail" type="email" class="form-control form-control-sm" placeholder="shaan@company.com">
+        </div>
+        <div id="snapStatus" class="small"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnConfirmSnapEnroll">Capture &amp; Enroll</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% include 'admins/partials/action_modals.html' %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function() {
+  const streamId = "live_" + Math.random().toString(36).slice(2, 10);
+  let pollTimer = null;
+
+  const sourceTypeEl = document.getElementById("sourceType");
+  const sourceInputEl = document.getElementById("sourceInput");
+  const cameraIdEl = document.getElementById("cameraId");
+  const confEl = document.getElementById("confThreshold");
+  const winEl = document.getElementById("windowSize");
+  const alertDurEl = document.getElementById("alertDuration");
+  const feedImg = document.getElementById("mjpegFeed");
+  const placeholder = document.getElementById("videoPlaceholder");
+  const btnStart = document.getElementById("btnStartStream");
+  const btnStop = document.getElementById("btnStopStream");
+  const presetSel = document.getElementById("presetSelector");
+
+  sourceTypeEl.addEventListener("change", function() {
+    if (this.value === "webcam" && !/^\d+$/.test(sourceInputEl.value.trim())) {
+      sourceInputEl.value = "0";
+    } else if (this.value === "cctv" && /^\d+$/.test(sourceInputEl.value.trim())) {
+      sourceInputEl.value = "rtsp://192.168.1.10:554/stream1";
+    }
+  });
+
+  if (presetSel) {
+    presetSel.addEventListener("change", function() {
+      const opt = this.options[this.selectedIndex];
+      if (!opt.value) return;
+      sourceTypeEl.value = opt.dataset.type || "webcam";
+      sourceInputEl.value = opt.value;
+      cameraIdEl.value = opt.dataset.cam || "CAM-01";
+    });
+  }
+
+  function pillCls(stress) {
+    if (!stress) return "pill-info";
+    if (stress.indexOf("High") === 0) return "pill-high";
+    if (stress.indexOf("Moderate") === 0) return "pill-mod";
+    return "pill-low";
+  }
+
+  function updateStatusUI(data) {
+    const connEl = document.getElementById("connStatus");
+    connEl.textContent = data.status_message || (data.connected ? "Streaming live" : "Connecting...");
+    connEl.className = data.connected ? "text-success" : "text-warning";
+
+    const listEl = document.getElementById("detectedPeopleList");
+    const dets = data.detections || [];
+    let alertDet = null;
+
+    if (dets.length === 0) {
+      listEl.innerHTML = '<div class="small text-muted">No face detected in frame.</div>';
+    } else {
+      listEl.innerHTML = dets.map(d => {
+        if (d.alert_triggered && !alertDet) alertDet = d;
+        return `
+          <div class="border rounded p-2 mb-2 bg-light">
+            <div class="d-flex justify-content-between align-items-center">
+              <strong>${d.full_name} <small class="text-muted">(${d.employee_id})</small></strong>
+              <span class="pill ${pillCls(d.stress_level)}">${d.stress_level}</span>
+            </div>
+            <div class="small mt-1 d-flex justify-content-between align-items-center">
+              <span style="text-transform:capitalize;">${d.emotion} (${(d.confidence * 100).toFixed(1)}%) &bull; ${d.sustained_high_stress_seconds.toFixed(1)}s</span>
+              <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="openPersonMessageModal('${d.employee_id}', '${d.full_name.replace(/'/g, "\\'")}', '${d.stress_level}')">
+                <i class="fa fa-paper-plane"></i> Message
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    const banner = document.getElementById("highStressAlertBanner");
+    if (alertDet) {
+      banner.style.display = "block";
+      document.getElementById("alertSeconds").textContent = alertDet.sustained_high_stress_seconds.toFixed(1);
+      document.getElementById("alertPerson").textContent = alertDet.full_name;
+      document.getElementById("alertCam").textContent = data.camera_id || cameraIdEl.value;
+    } else {
+      banner.style.display = "none";
+    }
+
+    const probs = data.probabilities || {};
+    ["angry", "disgusted", "fearful", "sad", "surprised", "happy", "neutral"].forEach(function(emo) {
+      const pct = ((probs[emo] || 0) * 100).toFixed(1);
+      document.getElementById("p-" + emo).textContent = pct + "%";
+      document.getElementById("b-" + emo).style.width = pct + "%";
+    });
+  }
+
+  function pollStatus() {
+    fetch("/api/stream-status/?stream_id=" + encodeURIComponent(streamId))
+      .then(r => r.json())
+      .then(updateStatusUI)
+      .catch(() => {});
+  }
+
+  btnStart.addEventListener("click", function() {
+    const params = new URLSearchParams({
+      stream_id: streamId,
+      source_type: sourceTypeEl.value,
+      source: sourceInputEl.value.trim(),
+      camera_id: cameraIdEl.value.trim(),
+      confidence_threshold: confEl.value,
+      window_size: winEl.value,
+      alert_duration: alertDurEl.value,
+      _t: Date.now()
+    });
+    feedImg.src = "/video_feed/?" + params.toString();
+    feedImg.style.display = "block";
+    placeholder.style.display = "none";
+    btnStart.disabled = true;
+    btnStop.disabled = false;
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(pollStatus, 1000);
+    pollStatus();
+  });
+
+  btnStop.addEventListener("click", function() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    feedImg.src = "";
+    feedImg.style.display = "none";
+    placeholder.style.display = "block";
+    btnStart.disabled = false;
+    btnStop.disabled = true;
+    document.getElementById("highStressAlertBanner").style.display = "none";
+    document.getElementById("connStatus").textContent = "Stopped";
+    fetch("/stop_video_feed/?stream_id=" + encodeURIComponent(streamId)).catch(() => {});
+  });
+
+  window.addEventListener("beforeunload", function() {
+    navigator.sendBeacon("/stop_video_feed/?stream_id=" + encodeURIComponent(streamId));
+  });
+
+  document.getElementById("btnConfirmSnapEnroll").addEventListener("click", function() {
+    const st = document.getElementById("snapStatus");
+    st.innerHTML = '<span class="text-info">Capturing &amp; enrolling...</span>';
+    const body = new URLSearchParams({
+      employee_id: document.getElementById("snapEmpId").value.trim(),
+      full_name: document.getElementById("snapFullName").value.trim(),
+      email: document.getElementById("snapEmail").value.trim(),
+      stream_id: streamId
+    });
+    fetch("/api/persons/enroll/", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRFToken": "{{ csrf_token }}" },
+      body: body.toString()
+    })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+      if (ok) {
+        st.innerHTML = '<span class="text-success font-weight-bold">Enrolled ' + d.full_name + '!</span>';
+        setTimeout(() => $("#snapEnrollModal").modal("hide"), 800);
+      } else {
+        st.innerHTML = '<span class="text-danger">' + (d.error || "Failed") + '</span>';
+      }
+    });
+  });
+
+  document.getElementById("btnSavePreset").addEventListener("click", function() {
+    const name = prompt("Preset Name (e.g., Laptop Cam or Main Floor CCTV):");
+    if (!name) return;
+    const body = new URLSearchParams({
+      name: name,
+      source_type: sourceTypeEl.value,
+      stream_url: sourceInputEl.value.trim(),
+      camera_id: cameraIdEl.value.trim()
+    });
+    fetch("/api/camera-sources/save/", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRFToken": "{{ csrf_token }}" },
+      body: body.toString()
+    })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+      const msgEl = document.getElementById("presetMsg");
+      msgEl.textContent = ok ? ("Saved preset: " + d.name) : (d.error || "Failed");
+      msgEl.className = ok ? "small text-success mt-1" : "small text-danger mt-1";
+    });
+  });
+
+  // --- EOD / Scheduled Time Capture Controls ---
+  let scheduleArmed = false;
+  const btnArm = document.getElementById("btnArmSchedule");
+  const btnSaveSched = document.getElementById("btnSaveSchedule");
+
+  function saveScheduleRequest() {
+    const msgEl = document.getElementById("schedMsg");
+    msgEl.innerHTML = '<span class="text-info">Saving schedule...</span>';
+    const body = new URLSearchParams({
+      schedule_mode: document.getElementById("schedMode").value,
+      start_time: document.getElementById("schedStart").value,
+      end_time: document.getElementById("schedEnd").value,
+      source_type: sourceTypeEl.value,
+      stream_url: sourceInputEl.value.trim(),
+      camera_id: cameraIdEl.value.trim(),
+      auto_capture_enabled: document.getElementById("schedAutoCap").checked ? "1" : "0",
+      auto_send_ceo: document.getElementById("schedAutoCeo").checked ? "1" : "0",
+      ceo_email: document.getElementById("schedCeoEmail").value.trim(),
+      auto_ceo_report_time: document.getElementById("schedCeoTime").value
+    });
+    return fetch("/api/schedule/save/", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRFToken": "{{ csrf_token }}" },
+      body: body.toString()
+    })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+      if (ok) {
+        msgEl.innerHTML = '<span class="text-success font-weight-bold">Schedule saved (' + d.start_time + ' – ' + d.end_time + ').</span>';
+        refreshScheduleStatus();
+      } else {
+        msgEl.innerHTML = '<span class="text-danger">' + (d.error || "Failed to save schedule") + '</span>';
+      }
+    });
+  }
+
+  btnSaveSched.addEventListener("click", saveScheduleRequest);
+
+  btnArm.addEventListener("click", function() {
+    scheduleArmed = !scheduleArmed;
+    if (scheduleArmed) {
+      btnArm.className = "btn btn-warning btn-sm font-weight-bold";
+      btnArm.innerHTML = '<i class="fa fa-clock-o mr-1"></i> Armed (Auto Start/Stop Active)';
+      saveScheduleRequest();
+    } else {
+      btnArm.className = "btn btn-outline-primary btn-sm";
+      btnArm.innerHTML = '<i class="fa fa-calendar-check-o mr-1"></i> Arm Live Auto-Start/Stop';
+    }
+  });
+
+  function refreshScheduleStatus() {
+    fetch("/api/schedule/status/")
+      .then(r => r.json())
+      .then(d => {
+        const badge = document.getElementById("schedBadge");
+        const st = (d.scheduler_status && d.scheduler_status.state_label) || (d.in_window_now ? "In Window" : "Waiting");
+        badge.textContent = st + " (Server: " + (d.server_time || "--") + ")";
+        badge.className = "pill " + (d.in_window_now ? "pill-low" : "pill-info");
+
+        if (scheduleArmed) {
+          const isStreaming = btnStart.disabled;
+          if (d.in_window_now && !isStreaming) {
+            btnStart.click();
+          } else if (!d.in_window_now && isStreaming) {
+            btnStop.click();
+          }
+        }
+      })
+      .catch(() => {});
+  }
+
+  setInterval(refreshScheduleStatus, 4000);
+})();
+</script>
+{% endblock %}

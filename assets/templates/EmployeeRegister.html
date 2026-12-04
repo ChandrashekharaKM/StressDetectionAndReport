@@ -1,0 +1,346 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Employee Onboarding &amp; Biometric Face Verification — Stress Detection in IT Professionals</title>
+  <link rel="stylesheet" href="{% static 'styles/bootstrap4/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'plugins/font-awesome-4.7.0/css/font-awesome.min.css' %}">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(135deg, #0b1120 0%, #0f172a 55%, #162447 100%);
+      color: #0f172a;
+      padding: 28px 16px;
+    }
+    .onboard-card {
+      max-width: 1020px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+    }
+    .onboard-header {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 22px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .onboard-header h2 { margin: 0; font-size: 22px; font-weight: 800; }
+    .onboard-header h2 span { color: #38bdf8; }
+    .onboard-body { padding: 30px 32px; }
+    .scanner-ring-box {
+      position: relative;
+      background: #0b1120;
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+      color: #e2e8f0;
+    }
+    .video-circle-wrap {
+      width: 240px;
+      height: 240px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 6px solid #334155;
+      background: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.3s ease;
+    }
+    .video-circle-wrap.scanning { border-color: #38bdf8; }
+    .video-circle-wrap.verified { border-color: #10b981; }
+    #camVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    .progress-outer {
+      height: 14px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+    .progress-inner {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0284c7, #10b981);
+      transition: width 0.35s ease;
+    }
+    .thumb-strip {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .thumb-strip img {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 2px solid #10b981;
+    }
+  </style>
+</head>
+<body>
+  <div class="onboard-card">
+    <div class="onboard-header">
+      <div>
+        <h2>Employee <span>Face ID</span> Onboarding</h2>
+        <div class="small" style="color:#94a3b8;">100% live multi-angle biometric verification &amp; profile registration</div>
+      </div>
+      <a href="{% url 'AdminLogin' %}" class="btn btn-outline-light btn-sm">
+        <i class="fa fa-lock mr-1"></i> Admin Portal
+      </a>
+    </div>
+
+    <div class="onboard-body">
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-danger py-2 px-3 small">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+
+      <form id="registerForm" action="{% url 'EmployeeRegisterSubmit' %}" method="POST">
+        {% csrf_token %}
+        <input type="hidden" id="scanToken" name="scan_token" value="{{ scan_token }}">
+
+        <div class="row">
+          <!-- Left: Employee Profile Details -->
+          <div class="col-lg-6 mb-4 mb-lg-0">
+            <h5 class="font-weight-bold mb-3">1. Employee Profile Details</h5>
+
+            <div class="row">
+              <div class="col-md-6 form-group">
+                <label class="small font-weight-bold">Employee ID (Unique) *</label>
+                <input type="text" name="employee_id" class="form-control" required placeholder="e.g., EMP-101" value="{{ form_data.employee_id|default:'' }}">
+              </div>
+              <div class="col-md-6 form-group">
+                <label class="small font-weight-bold">Full Name *</label>
+                <input type="text" name="full_name" class="form-control" required placeholder="e.g., Rahul Sharma" value="{{ form_data.full_name|default:'' }}">
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="col-md-6 form-group">
+                <label class="small font-weight-bold">Corporate Email (Unique) *</label>
+                <input type="email" name="email" class="form-control" required placeholder="rahul@company.com" value="{{ form_data.email|default:'' }}">
+              </div>
+              <div class="col-md-6 form-group">
+                <label class="small font-weight-bold">Phone Number</label>
+                <input type="text" name="phone" class="form-control" placeholder="+91 9876543210" value="{{ form_data.phone|default:'' }}">
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="col-md-6 form-group">
+                <label class="small font-weight-bold">Department</label>
+                <input type="text" name="department" class="form-control" value="{{ form_data.department|default:'Engineering' }}">
+              </div>
+              <div class="col-md-6 form-group">
+                <label class="small font-weight-bold">Designation</label>
+                <input type="text" name="designation" class="form-control" value="{{ form_data.designation|default:'Software Engineer' }}">
+              </div>
+            </div>
+
+            <div class="alert alert-info small mt-2">
+              <i class="fa fa-info-circle mr-1"></i>
+              <strong>Verification Policy:</strong> Complete the <strong>100% live face scan</strong> on the right.
+              All captured verification photos are securely stored for <strong>Admin approval</strong> before activation.
+            </div>
+
+            <button id="btnSubmitReg" type="submit" class="btn btn-success btn-block font-weight-bold py-2 mt-3" disabled>
+              <i class="fa fa-check-circle mr-1"></i> Complete Profile Registration (Requires 100% Face Scan)
+            </button>
+          </div>
+
+          <!-- Right: 0-100% Live Biometric Face Verification -->
+          <div class="col-lg-6">
+            <h5 class="font-weight-bold mb-3">2. Biometric Face Verification (0% &rarr; 100%)</h5>
+            <div class="scanner-ring-box">
+              <div id="circleWrap" class="video-circle-wrap">
+                <video id="camVideo" autoplay playsinline muted></video>
+              </div>
+              <canvas id="captureCanvas" width="480" height="360" style="display:none;"></canvas>
+
+              <div id="promptText" class="font-weight-bold mb-2" style="color:#38bdf8;">
+                Click "Start 100% Face Scan" to begin verification
+              </div>
+
+              <div class="d-flex justify-content-between small">
+                <span>Verification Progress</span>
+                <strong id="pctLabel">0%</strong>
+              </div>
+              <div class="progress-outer">
+                <div id="progressBar" class="progress-inner"></div>
+              </div>
+
+              <div class="mt-3 d-flex justify-content-center flex-wrap" style="gap: 8px;">
+                <button id="btnStartScan" type="button" class="btn btn-info btn-sm font-weight-bold">
+                  <i class="fa fa-camera mr-1"></i> Start 100% Face Scan
+                </button>
+                <button id="btnFallbackCapture" type="button" class="btn btn-outline-light btn-sm" style="display:none;">
+                  <i class="fa fa-video-camera mr-1"></i> Capture Step via Server Camera
+                </button>
+              </div>
+
+              <div id="scanFeedback" class="small mt-2" style="min-height: 20px;"></div>
+              <div id="thumbStrip" class="thumb-strip"></div>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const TOTAL_STEPS = {{ total_steps|default:5 }};
+  const stepPrompts = [
+    "Step 1/5 (20%): Look straight at the camera",
+    "Step 2/5 (40%): Hold steady — checking clarity",
+    "Step 3/5 (60%): Turn slightly left & keep face visible",
+    "Step 4/5 (80%): Turn slightly right & keep face visible",
+    "Step 5/5 (100%): Look straight — final biometric lock"
+  ];
+
+  const video = document.getElementById("camVideo");
+  const canvas = document.getElementById("captureCanvas");
+  const circleWrap = document.getElementById("circleWrap");
+  const promptEl = document.getElementById("promptText");
+  const pctEl = document.getElementById("pctLabel");
+  const barEl = document.getElementById("progressBar");
+  const feedbackEl = document.getElementById("scanFeedback");
+  const thumbStrip = document.getElementById("thumbStrip");
+  const btnStart = document.getElementById("btnStartScan");
+  const btnFallback = document.getElementById("btnFallbackCapture");
+  const btnSubmit = document.getElementById("btnSubmitReg");
+  const scanToken = document.getElementById("scanToken").value;
+
+  let mediaStream = null;
+  let capturedCount = 0;
+  let scanning = false;
+
+  async function ensureCamera() {
+    if (mediaStream) return true;
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+      video.srcObject = mediaStream;
+      await new Promise(res => { video.onloadedmetadata = res; });
+      return true;
+    } catch (err) {
+      feedbackEl.innerHTML = '<span class="text-warning">Browser webcam unavailable (' + err.message + '). You can use Server Camera Capture below.</span>';
+      btnFallback.style.display = "inline-block";
+      return false;
+    }
+  }
+
+  function stopCamera() {
+    if (mediaStream) {
+      mediaStream.getTracks().forEach(t => t.stop());
+      mediaStream = null;
+    }
+  }
+
+  async function sendStep(useServerCam) {
+    if (capturedCount >= TOTAL_STEPS) return true;
+    const label = stepPrompts[capturedCount] || "Verification Frame";
+    promptEl.textContent = label;
+
+    const fd = new FormData();
+    fd.append("scan_token", scanToken);
+    fd.append("step_label", label);
+
+    let thumbUrl = "";
+    if (useServerCam) {
+      fd.append("use_server_cam", "1");
+    } else {
+      const ctx = canvas.getContext("2d");
+      canvas.width = video.videoWidth || 480;
+      canvas.height = video.videoHeight || 360;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      thumbUrl = canvas.toDataURL("image/jpeg", 0.85);
+      const blob = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.9));
+      fd.append("frame", blob, `step_${capturedCount + 1}.jpg`);
+    }
+
+    const resp = await fetch("/api/employee/verify-face-step/", {
+      method: "POST",
+      headers: { "X-CSRFToken": "{{ csrf_token }}" },
+      body: fd
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      feedbackEl.innerHTML = '<span class="text-warning">' + (data.error || "Retrying frame...") + '</span>';
+      return false;
+    }
+
+    capturedCount = data.captured_count;
+    pctEl.textContent = data.progress + "%";
+    barEl.style.width = data.progress + "%";
+    feedbackEl.innerHTML = '<span class="text-success">Captured step ' + capturedCount + '/' + TOTAL_STEPS + ' (Match: ' + (data.match_score * 100).toFixed(0) + '%)</span>';
+    if (thumbUrl) {
+      const img = document.createElement("img");
+      img.src = thumbUrl;
+      thumbStrip.appendChild(img);
+    }
+
+    if (data.verified_100) {
+      circleWrap.classList.remove("scanning");
+      circleWrap.classList.add("verified");
+      promptEl.innerHTML = '<i class="fa fa-check-circle"></i> 100% Biometric Verification Complete!';
+      promptEl.style.color = "#10b981";
+      btnSubmit.disabled = false;
+      btnStart.disabled = true;
+      btnFallback.style.display = "none";
+      stopCamera();
+    }
+    return true;
+  }
+
+  btnStart.addEventListener("click", async function() {
+    if (scanning || capturedCount >= TOTAL_STEPS) return;
+    const ok = await ensureCamera();
+    if (!ok) return;
+
+    scanning = true;
+    btnStart.disabled = true;
+    circleWrap.classList.add("scanning");
+    feedbackEl.textContent = "Keep your face inside the circle...";
+
+    let attempts = 0;
+    while (capturedCount < TOTAL_STEPS && attempts < 20) {
+      attempts++;
+      await new Promise(r => setTimeout(r, 950));
+      await sendStep(false);
+    }
+    scanning = false;
+    if (capturedCount < TOTAL_STEPS) {
+      btnStart.disabled = false;
+      btnStart.textContent = "Resume Face Scan";
+    }
+  });
+
+  btnFallback.addEventListener("click", async function() {
+    await sendStep(true);
+  });
+
+  window.addEventListener("beforeunload", stopCamera);
+})();
+</script>
+</body>
+</html>

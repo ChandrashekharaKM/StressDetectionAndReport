@@ -1,0 +1,260 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stress Detection in IT Professionals — Admin Login</title>
+  <link rel="stylesheet" href="{% static 'styles/bootstrap4/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'plugins/font-awesome-4.7.0/css/font-awesome.min.css' %}">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(135deg, #0b1120 0%, #0f172a 55%, #162447 100%);
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .login-shell {
+      width: 100%;
+      max-width: 1020px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .brand-panel {
+      flex: 1 1 460px;
+      padding: 46px 42px;
+      background: radial-gradient(circle at top left, rgba(14, 165, 233, 0.22), transparent 60%),
+                  linear-gradient(180deg, #0f172a 0%, #111827 100%);
+      border-right: 1px solid rgba(148, 163, 184, 0.12);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(14, 165, 233, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #38bdf8;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      width: fit-content;
+    }
+    .brand-title {
+      font-size: 30px;
+      font-weight: 800;
+      line-height: 1.25;
+      margin-top: 22px;
+      color: #ffffff;
+    }
+    .brand-title span { color: #38bdf8; }
+    .brand-desc {
+      color: #94a3b8;
+      font-size: 14.5px;
+      line-height: 1.65;
+      margin-top: 12px;
+    }
+    .feature-list {
+      margin-top: 28px;
+      padding: 0;
+      list-style: none;
+    }
+    .feature-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+      font-size: 13.5px;
+      color: #cbd5e1;
+    }
+    .feature-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #38bdf8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .form-panel {
+      flex: 1 1 380px;
+      background: #ffffff;
+      color: #0f172a;
+      padding: 48px 42px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .form-title {
+      font-size: 24px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+    .form-sub {
+      color: #64748b;
+      font-size: 13.5px;
+      margin-bottom: 28px;
+    }
+    .input-wrap {
+      position: relative;
+      margin-bottom: 18px;
+    }
+    .input-wrap label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 6px;
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .input-icon {
+      position: absolute;
+      left: 14px;
+      bottom: 13px;
+      color: #94a3b8;
+    }
+    .form-control-exec {
+      width: 100%;
+      height: 44px;
+      padding: 10px 14px 10px 40px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 14.5px;
+      color: #0f172a;
+      background: #f8fafc;
+      transition: all 0.2s ease;
+    }
+    .form-control-exec:focus {
+      outline: none;
+      border-color: #0284c7;
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+    }
+    .btn-exec {
+      width: 100%;
+      height: 46px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+      margin-top: 8px;
+    }
+    .btn-exec:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.3);
+    }
+    .cred-hint {
+      margin-top: 22px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      font-size: 12.5px;
+      color: #475569;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-shell">
+    <div class="brand-panel">
+      <div>
+        <div class="brand-badge">
+          <i class="fa fa-shield"></i> ADMINISTRATIVE COMMAND CENTER
+        </div>
+        <h1 class="brand-title">Stress Detection in <span>IT Professionals</span></h1>
+        <p class="brand-desc">
+          AI-powered workplace wellness intelligence combining real-time facial expression CNN inference,
+          multi-person identity tracking, and automated executive reporting.
+        </p>
+
+        <ul class="feature-list">
+          <li>
+            <span class="feature-icon"><i class="fa fa-video-camera"></i></span>
+            <span><strong>Live Webcam &amp; CCTV Monitoring:</strong> Multi-face recognition with rolling-window temporal smoothing.</span>
+          </li>
+          <li>
+            <span class="feature-icon"><i class="fa fa-users"></i></span>
+            <span><strong>Collision-Free Person Tracking:</strong> Distinct daily &amp; monthly stress profiles per employee with zero duplicates.</span>
+          </li>
+          <li>
+            <span class="feature-icon"><i class="fa fa-file-excel-o"></i></span>
+            <span><strong>One-Click Excel &amp; CEO Dispatch:</strong> Export formatted `.xlsx` workbooks or send executive briefings to the CEO.</span>
+          </li>
+          <li>
+            <span class="feature-icon"><i class="fa fa-paper-plane"></i></span>
+            <span><strong>Direct Wellness Interventions:</strong> Send confidential check-in messages to flagged individuals &amp; audit actions taken.</span>
+          </li>
+        </ul>
+      </div>
+
+      <div style="font-size: 12px; color: #64748b; margin-top: 20px;">
+        Stress Detection in IT Professionals &bull; Secure HR &amp; Administration Portal
+      </div>
+    </div>
+
+    <div class="form-panel">
+      <h2 class="form-title">Administrator Sign In</h2>
+      <p class="form-sub">Enter your administrative credentials to access the unified dashboard.</p>
+
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-danger py-2 px-3 small" role="alert">
+            <i class="fa fa-exclamation-circle mr-1"></i> {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      <form action="{% url 'AdminLoginCheck' %}" method="POST">
+        {% csrf_token %}
+        <div class="input-wrap">
+          <label for="loginid">Administrator ID</label>
+          <i class="fa fa-user input-icon"></i>
+          <input id="loginid" name="loginid" type="text" class="form-control-exec" required placeholder="Enter Admin ID" autocomplete="username">
+        </div>
+
+        <div class="input-wrap">
+          <label for="pswd">Password</label>
+          <i class="fa fa-lock input-icon"></i>
+          <input id="pswd" name="pswd" type="password" class="form-control-exec" required placeholder="Enter Password" autocomplete="current-password">
+        </div>
+
+        <button type="submit" class="btn-exec">
+          <i class="fa fa-sign-in mr-1"></i> Access Admin Dashboard
+        </button>
+      </form>
+
+      <div class="text-center mt-4 pt-3 border-top">
+        <div class="small text-muted mb-2">New Employee Onboarding?</div>
+        <a href="{% url 'EmployeeRegister' %}" class="btn btn-outline-primary btn-sm btn-block font-weight-bold">
+          <i class="fa fa-user-plus mr-1"></i> Self-Register &amp; 100% Face Verification &rarr;
+        </a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

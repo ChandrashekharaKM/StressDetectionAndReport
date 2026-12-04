@@ -1,0 +1,256 @@
+{% extends 'admins/adminbase.html' %}
+
+{% block page_title %}Daily &amp; Monthly Reports — Stress Detection in IT Professionals{% endblock %}
+{% block topbar_title %}Daily &amp; Monthly Stress Reports &amp; Action Center{% endblock %}
+
+{% block contents %}
+<div class="card-exec">
+  <form method="GET" action="{% url 'AdminReports' %}" class="form-inline justify-content-between">
+    <div class="d-flex flex-wrap align-items-center" style="gap: 12px;">
+      <div>
+        <label class="small font-weight-bold mr-1">Report Date:</label>
+        <input type="date" name="date" value="{{ selected_date }}" class="form-control form-control-sm">
+      </div>
+      <div>
+        <label class="small font-weight-bold mr-1">EOD Time From:</label>
+        <input type="time" id="filterStartTime" name="start_time" value="{{ start_time }}" class="form-control form-control-sm">
+      </div>
+      <div>
+        <label class="small font-weight-bold mr-1">To:</label>
+        <input type="time" id="filterEndTime" name="end_time" value="{{ end_time }}" class="form-control form-control-sm">
+      </div>
+      <div>
+        <label class="small font-weight-bold mr-1">Month:</label>
+        <input type="month" name="month" value="{{ selected_month }}" class="form-control form-control-sm">
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">Load Reports</button>
+      <button type="button" class="btn btn-outline-info btn-sm" onclick="document.getElementById('filterStartTime').value='17:30'; document.getElementById('filterEndTime').value='18:30'; this.form.submit();">EOD Preset (17:30–18:30)</button>
+    </div>
+    <div class="d-flex flex-wrap mt-2 mt-md-0" style="gap: 8px;">
+      <a href="{% url 'export_excel_report' %}?date={{ selected_date }}&month={{ selected_month }}" class="btn btn-success btn-sm">
+        <i class="fa fa-file-excel-o mr-1"></i> Extract as Excel (.xlsx)
+      </a>
+      <button type="button" class="btn btn-danger btn-sm" data-toggle="modal" data-target="#ceoModal">
+        <i class="fa fa-envelope mr-1"></i> Send Report to CEO
+      </button>
+    </div>
+  </form>
+</div>
+
+{% if time_window_report %}
+<!-- End-of-Day Time Window Report -->
+<div class="card-exec" style="border-left: 5px solid #0284c7;">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h5 class="font-weight-bold mb-0">Scheduled Time-Window Capture Report ({{ time_window_report.date }} | {{ time_window_report.start_time }} – {{ time_window_report.end_time }})</h5>
+      <small class="text-muted">Filtered detections captured during your selected End-of-Day time range.</small>
+    </div>
+    <span class="pill pill-info">{{ time_window_report.total_events }} Events</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover">
+      <thead class="thead-light">
+        <tr>
+          <th>Person ID</th>
+          <th>Name</th>
+          <th>Detections</th>
+          <th>High / Mod / Low</th>
+          <th>Dominant Emotion</th>
+          <th>Stress Level</th>
+          <th>Alerts</th>
+          <th>Last Seen</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in time_window_report.persons %}
+        <tr>
+          <td><strong>{{ r.employee_id }}</strong></td>
+          <td>{{ r.full_name }}</td>
+          <td>{{ r.total_detections }}</td>
+          <td><span class="text-danger">{{ r.high_stress_count }}</span> / <span class="text-warning">{{ r.moderate_stress_count }}</span> / <span class="text-success">{{ r.low_stress_count }}</span></td>
+          <td style="text-transform:capitalize;">{{ r.dominant_emotion }}</td>
+          <td><span class="pill {% if 'High' in r.dominant_stress_category %}pill-high{% elif 'Moderate' in r.dominant_stress_category %}pill-mod{% else %}pill-low{% endif %}">{{ r.dominant_stress_category }}</span></td>
+          <td>{{ r.alert_count }}</td>
+          <td>{{ r.last_seen }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-3">No detections captured between {{ time_window_report.start_time }} and {{ time_window_report.end_time }} on {{ time_window_report.date }}.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- Entire Report of the Day -->
+<div class="card-exec">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h5 class="font-weight-bold mb-0">Entire Report of the Day ({{ selected_date }})</h5>
+      <small class="text-muted">Per-person stress records, actions taken, and direct wellness messaging.</small>
+    </div>
+    <span class="pill pill-info">{{ daily.totals.people_count }} People &bull; {{ daily.totals.total_detections }} Detections</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover">
+      <thead class="thead-dark">
+        <tr>
+          <th>Person ID</th>
+          <th>Name</th>
+          <th>Department</th>
+          <th>Detections</th>
+          <th>High / Mod / Low</th>
+          <th>Dominant Emotion</th>
+          <th>Stress Level</th>
+          <th>Alerts</th>
+          <th>Action Taken</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in daily.persons %}
+        <tr>
+          <td><strong>{{ p.employee_id }}</strong></td>
+          <td>{{ p.full_name }}</td>
+          <td>{{ p.department }}</td>
+          <td>{{ p.total_detections }}</td>
+          <td><span class="text-danger">{{ p.high_stress_count }}</span> / <span class="text-warning">{{ p.moderate_stress_count }}</span> / <span class="text-success">{{ p.low_stress_count }}</span></td>
+          <td style="text-transform:capitalize;">{{ p.dominant_emotion }} ({{ p.avg_confidence_pct }}%)</td>
+          <td>
+            <span class="pill {% if 'High' in p.dominant_stress_category %}pill-high{% elif 'Moderate' in p.dominant_stress_category %}pill-mod{% else %}pill-low{% endif %}">
+              {{ p.dominant_stress_category }}
+            </span>
+          </td>
+          <td>{% if p.alert_count > 0 %}<span class="pill pill-high">{{ p.alert_count }} ({{ p.peak_sustained_seconds }}s)</span>{% else %}-{% endif %}</td>
+          <td>
+            <span class="pill pill-info">{{ p.action_taken }}</span>
+            {% if p.action_notes %}<div class="small text-muted mt-1">{{ p.action_notes|truncatechars:60 }}</div>{% endif %}
+          </td>
+          <td>
+            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2"
+                    onclick="openPersonMessageModal('{{ p.employee_id|escapejs }}', '{{ p.full_name|escapejs }}', '{{ p.dominant_stress_category|escapejs }}')">
+              <i class="fa fa-paper-plane"></i> Message
+            </button>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="text-center text-muted py-4">No detections recorded on {{ selected_date }}.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Monthly Stress Summary -->
+<div class="card-exec">
+  <h5 class="font-weight-bold mb-1">Monthly Stress Report ({{ selected_month }})</h5>
+  <p class="small text-muted mb-3">Aggregated monthly stress exposure per person across all monitored days.</p>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover">
+      <thead class="thead-light">
+        <tr>
+          <th>Person ID</th>
+          <th>Name</th>
+          <th>Department</th>
+          <th>Days Monitored</th>
+          <th>Total Detections</th>
+          <th>High Stress</th>
+          <th>Moderate Stress</th>
+          <th>Normal / Low</th>
+          <th>Alerts</th>
+          <th>Monthly Stress Level</th>
+          <th>Actions Taken</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in monthly.persons %}
+        <tr>
+          <td><strong>{{ m.employee_id }}</strong></td>
+          <td>{{ m.full_name }}</td>
+          <td>{{ m.department }}</td>
+          <td>{{ m.days_monitored }}</td>
+          <td>{{ m.total_detections }}</td>
+          <td class="text-danger font-weight-bold">{{ m.high_stress_count }}</td>
+          <td class="text-warning font-weight-bold">{{ m.moderate_stress_count }}</td>
+          <td class="text-success font-weight-bold">{{ m.low_stress_count }}</td>
+          <td>{{ m.alert_count }}</td>
+          <td>
+            <span class="pill {% if 'High' in m.monthly_stress_level %}pill-high{% elif 'Moderate' in m.monthly_stress_level %}pill-mod{% else %}pill-low{% endif %}">
+              {{ m.monthly_stress_level }}
+            </span>
+          </td>
+          <td>{{ m.actions_taken }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="11" class="text-center text-muted py-4">No data recorded for {{ selected_month }}.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Monthly Day-by-Day Trend -->
+<div class="card-exec">
+  <h5 class="font-weight-bold mb-3">Monthly Daily Trend ({{ selected_month }})</h5>
+  {% if monthly.daily_trend %}
+  <div class="table-responsive">
+    <table class="table table-sm">
+      <thead>
+        <tr><th>Date</th><th>Total</th><th>High Stress</th><th>Moderate</th><th>Low / Normal</th><th>Alerts</th></tr>
+      </thead>
+      <tbody>
+        {% for d in monthly.daily_trend %}
+        <tr>
+          <td>{{ d.date }}</td>
+          <td>{{ d.total }}</td>
+          <td class="text-danger font-weight-bold">{{ d.high }}</td>
+          <td class="text-warning font-weight-bold">{{ d.moderate }}</td>
+          <td class="text-success font-weight-bold">{{ d.low }}</td>
+          <td>{{ d.alerts }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small mb-0">No daily trend entries for {{ selected_month }} yet.</p>
+  {% endif %}
+</div>
+
+<!-- Complete Action Log -->
+<div class="card-exec">
+  <h5 class="font-weight-bold mb-3">Admin Actions &amp; Dispatch History</h5>
+  <div class="table-responsive">
+    <table class="table table-sm table-striped">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Action Type</th>
+          <th>Person</th>
+          <th>Recipient</th>
+          <th>Subject / Summary</th>
+          <th>Delivery Status</th>
+          <th>Admin</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in actions %}
+        <tr>
+          <td>{{ a.timestamp|date:"Y-m-d H:i:s" }}</td>
+          <td><span class="pill pill-info">{{ a.action_type }}</span></td>
+          <td>{{ a.target_person.full_name|default:"-" }}</td>
+          <td>{{ a.recipient }}</td>
+          <td>{{ a.subject }}</td>
+          <td>{{ a.delivery_status }}</td>
+          <td>{{ a.performed_by }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-3">No actions logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% include 'admins/partials/action_modals.html' %}
+{% endblock %}

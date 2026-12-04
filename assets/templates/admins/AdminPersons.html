@@ -1,0 +1,372 @@
+{% extends 'admins/adminbase.html' %}
+
+{% block page_title %}People &amp; Approvals — Stress Detection in IT Professionals{% endblock %}
+{% block topbar_title %}Employee Profiles, Approvals &amp; Face Verification Gallery{% endblock %}
+
+{% block contents %}
+{% if pending_profiles %}
+<div class="card-exec" style="border-left: 5px solid #d97706; background: #fffbeb;">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h5 class="font-weight-bold text-warning mb-0">
+        <i class="fa fa-clock-o mr-1"></i> Pending Self-Registrations ({{ pending_count }})
+      </h5>
+      <small class="text-muted">Review all captured biometric verification photos before approving into active tracking.</small>
+    </div>
+  </div>
+  <div class="row">
+    {% for p in pending_profiles %}
+    <div class="col-md-6 mb-3">
+      <div class="bg-white border rounded p-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <h6 class="font-weight-bold mb-0">{{ p.full_name }} <small class="text-muted">({{ p.employee_id }})</small></h6>
+            <div class="small text-muted">{{ p.email }} &bull; {{ p.department }} &bull; {{ p.phone|default:"No phone" }}</div>
+            <div class="small mt-1">
+              <span class="pill pill-info">Scan Consistency: {% widthratio p.verification_score 1 100 %}%</span>
+              <span class="pill pill-mod">{{ p.face_samples.count }} Photos Saved</span>
+            </div>
+          </div>
+          <div class="d-flex" style="gap: 6px;">
+            <button type="button" class="btn btn-success btn-sm" onclick="decidePerson('{{ p.employee_id|escapejs }}', 'approved')">
+              <i class="fa fa-check"></i> Approve
+            </button>
+            <button type="button" class="btn btn-outline-danger btn-sm" onclick="decidePerson('{{ p.employee_id|escapejs }}', 'rejected')">
+              <i class="fa fa-times"></i> Reject
+            </button>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap mt-2" style="gap: 6px;">
+          {% for s in p.face_samples.all %}
+            <img src="{{ s.image.url }}" width="54" height="54" title="{{ s.step_label }}" style="object-fit:cover; border-radius:6px; border:1px solid #cbd5e1;">
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="row">
+  <div class="col-lg-4">
+    <div class="card-exec">
+      <h5 class="font-weight-bold mb-2">Admin Create / Enroll Profile</h5>
+      <p class="small text-muted mb-3">
+        Profiles created by Admin are immediately <strong>Approved</strong> and active for face recognition.
+      </p>
+      <form id="enrollForm" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="small font-weight-bold">Employee ID (Unique) *</label>
+          <input type="text" name="employee_id" class="form-control form-control-sm" placeholder="e.g., EMP-101" required>
+        </div>
+        <div class="form-group">
+          <label class="small font-weight-bold">Full Name *</label>
+          <input type="text" name="full_name" class="form-control form-control-sm" placeholder="e.g., Priya Sharma" required>
+        </div>
+        <div class="form-group">
+          <label class="small font-weight-bold">Email (Unique)</label>
+          <input type="email" name="email" class="form-control form-control-sm" placeholder="priya@company.com">
+        </div>
+        <div class="form-group">
+          <label class="small font-weight-bold">Phone</label>
+          <input type="text" name="phone" class="form-control form-control-sm" placeholder="+91 9876543210">
+        </div>
+        <div class="row">
+          <div class="col-6 form-group">
+            <label class="small font-weight-bold">Department</label>
+            <input type="text" name="department" class="form-control form-control-sm" value="Engineering">
+          </div>
+          <div class="col-6 form-group">
+            <label class="small font-weight-bold">Designation</label>
+            <input type="text" name="designation" class="form-control form-control-sm" value="Software Engineer">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="small font-weight-bold">Face Photo (.jpg / .png)</label>
+          <input type="file" name="face_image" accept="image/*" class="form-control-file">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm btn-block">
+          <i class="fa fa-user-plus mr-1"></i> Create &amp; Enroll Profile
+        </button>
+        <div id="enrollStatus" class="small mt-2"></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card-exec">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap" style="gap: 8px;">
+        <h5 class="font-weight-bold mb-0">All Employee &amp; Tracked Profiles</h5>
+        <div class="d-flex" style="gap: 6px;">
+          <button type="button" class="btn btn-outline-danger btn-sm" onclick="purgeGuests()">
+            <i class="fa fa-eraser mr-1"></i> Clear Unenrolled Guests
+          </button>
+          <a href="{% url 'EmployeeRegister' %}" target="_blank" class="btn btn-outline-primary btn-sm">
+            <i class="fa fa-external-link mr-1"></i> Self-Registration Link
+          </a>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover">
+          <thead class="thead-dark">
+            <tr>
+              <th>Photo</th>
+              <th>Emp ID</th>
+              <th>Name &amp; Dept</th>
+              <th>Email &amp; Phone</th>
+              <th>Approval</th>
+              <th>Photos</th>
+              <th>Manage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for emp in employees %}
+            <tr>
+              <td>
+                {% if emp.face_image %}
+                  <img src="{{ emp.face_image.url }}" width="40" height="40" style="object-fit:cover; border-radius:6px;">
+                {% else %}
+                  <span class="badge badge-secondary">Auto</span>
+                {% endif %}
+              </td>
+              <td><strong>{{ emp.employee_id }}</strong></td>
+              <td>
+                <div>{{ emp.full_name }}</div>
+                <small class="text-muted">{{ emp.department }} &bull; {{ emp.designation }}</small>
+              </td>
+              <td>
+                <div class="small">{{ emp.email|default:"-" }}</div>
+                <small class="text-muted">{{ emp.phone|default:"" }}</small>
+              </td>
+              <td>
+                {% if emp.approval_status == 'approved' %}
+                  <span class="pill pill-low">Approved</span>
+                {% elif emp.approval_status == 'pending' %}
+                  <span class="pill pill-mod">Pending</span>
+                {% else %}
+                  <span class="pill pill-high">Rejected</span>
+                {% endif %}
+              </td>
+              <td>
+                <button type="button" class="btn btn-outline-info btn-sm py-0 px-2"
+                        onclick="openGalleryModal('gallery-{{ emp.id }}', '{{ emp.full_name|escapejs }}')">
+                  <i class="fa fa-picture-o"></i> {{ emp.face_samples.count }}
+                </button>
+                <div id="gallery-{{ emp.id }}" class="d-none">
+                  {% for s in emp.face_samples.all %}
+                    <div class="col-4 mb-3 text-center">
+                      <img src="{{ s.image.url }}" class="img-fluid rounded border mb-1" style="max-height:140px; object-fit:cover;">
+                      <div class="small text-muted">{{ s.step_label }}</div>
+                    </div>
+                  {% empty %}
+                    {% if emp.face_image %}
+                      <div class="col-6 text-center"><img src="{{ emp.face_image.url }}" class="img-fluid rounded border"></div>
+                    {% else %}
+                      <div class="col-12 text-muted small">No verification photos stored.</div>
+                    {% endif %}
+                  {% endfor %}
+                </div>
+              </td>
+              <td>
+                <div class="d-flex flex-wrap" style="gap: 4px;">
+                  {% if emp.approval_status != 'approved' %}
+                    <button type="button" class="btn btn-success btn-sm py-0 px-2" title="Approve"
+                            onclick="decidePerson('{{ emp.employee_id|escapejs }}', 'approved')">
+                      <i class="fa fa-check"></i>
+                    </button>
+                  {% endif %}
+                  <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Edit Profile"
+                          onclick="openEditModal('{{ emp.employee_id|escapejs }}', '{{ emp.full_name|escapejs }}', '{{ emp.email|escapejs }}', '{{ emp.phone|escapejs }}', '{{ emp.department|escapejs }}', '{{ emp.designation|escapejs }}', '{{ emp.approval_status|escapejs }}')">
+                    <i class="fa fa-pencil"></i>
+                  </button>
+                  <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" title="Message"
+                          onclick="openPersonMessageModal('{{ emp.employee_id|escapejs }}', '{{ emp.full_name|escapejs }}', 'Profile')">
+                    <i class="fa fa-paper-plane"></i>
+                  </button>
+                  <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" title="Delete"
+                          onclick="deletePerson('{{ emp.employee_id|escapejs }}', '{{ emp.full_name|escapejs }}')">
+                    <i class="fa fa-trash"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-4">No person profiles yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Edit / Update Person Profile -->
+<div class="modal fade" id="editPersonModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-weight-bold"><i class="fa fa-pencil mr-2"></i>Update Employee Profile</h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <form id="editPersonForm" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="modal-body">
+          <input type="hidden" name="orig_employee_id" id="editOrigEmpId">
+          <div class="row">
+            <div class="col-6 form-group">
+              <label class="small font-weight-bold">Employee ID *</label>
+              <input type="text" name="employee_id" id="editEmpId" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-6 form-group">
+              <label class="small font-weight-bold">Full Name *</label>
+              <input type="text" name="full_name" id="editFullName" class="form-control form-control-sm" required>
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-6 form-group">
+              <label class="small font-weight-bold">Email</label>
+              <input type="email" name="email" id="editEmail" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 form-group">
+              <label class="small font-weight-bold">Phone</label>
+              <input type="text" name="phone" id="editPhone" class="form-control form-control-sm">
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-6 form-group">
+              <label class="small font-weight-bold">Department</label>
+              <input type="text" name="department" id="editDept" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 form-group">
+              <label class="small font-weight-bold">Designation</label>
+              <input type="text" name="designation" id="editDesig" class="form-control form-control-sm">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="small font-weight-bold">Approval Status</label>
+            <select name="approval_status" id="editStatus" class="form-control form-control-sm">
+              <option value="approved">Approved (Active in Face Recognition)</option>
+              <option value="pending">Pending Approval</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="small font-weight-bold">Replace Primary Face Photo (optional)</label>
+            <input type="file" name="face_image" accept="image/*" class="form-control-file">
+          </div>
+          <div id="editPersonStatus" class="small"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Captured Face Photos Gallery -->
+<div class="modal fade" id="galleryModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-weight-bold">Captured Face Photos — <span id="galleryTitle"></span></h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <div id="galleryBody" class="row"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% include 'admins/partials/action_modals.html' %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("enrollForm").addEventListener("submit", function(e) {
+  e.preventDefault();
+  const statusEl = document.getElementById("enrollStatus");
+  statusEl.innerHTML = '<span class="text-info">Enrolling profile...</span>';
+  fetch("/api/persons/enroll/", { method: "POST", body: new FormData(this) })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+      if (ok) {
+        statusEl.innerHTML = '<span class="text-success font-weight-bold">Created &amp; Approved: ' + d.full_name + '</span>';
+        setTimeout(() => location.reload(), 600);
+      } else {
+        statusEl.innerHTML = '<span class="text-danger">' + (d.error || "Failed") + '</span>';
+      }
+    });
+});
+
+function decidePerson(empId, decision) {
+  const body = new URLSearchParams({ employee_id: empId, decision: decision });
+  fetch("/api/persons/approve/", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRFToken": "{{ csrf_token }}" },
+    body: body.toString()
+  })
+  .then(r => r.json())
+  .then(() => location.reload());
+}
+
+function openEditModal(empId, name, email, phone, dept, desig, status) {
+  document.getElementById("editOrigEmpId").value = empId;
+  document.getElementById("editEmpId").value = empId;
+  document.getElementById("editFullName").value = name;
+  document.getElementById("editEmail").value = email;
+  document.getElementById("editPhone").value = phone;
+  document.getElementById("editDept").value = dept;
+  document.getElementById("editDesig").value = desig;
+  document.getElementById("editStatus").value = status;
+  document.getElementById("editPersonStatus").innerHTML = "";
+  $("#editPersonModal").modal("show");
+}
+
+document.getElementById("editPersonForm").addEventListener("submit", function(e) {
+  e.preventDefault();
+  const statusEl = document.getElementById("editPersonStatus");
+  statusEl.innerHTML = '<span class="text-info">Updating...</span>';
+  fetch("/api/persons/update/", { method: "POST", body: new FormData(this) })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+      if (ok) {
+        statusEl.innerHTML = '<span class="text-success font-weight-bold">Profile updated!</span>';
+        setTimeout(() => location.reload(), 600);
+      } else {
+        statusEl.innerHTML = '<span class="text-danger">' + (d.error || "Update failed") + '</span>';
+      }
+    });
+});
+
+function deletePerson(empId, fullName) {
+  if (!confirm("Delete profile for " + fullName + " (" + empId + ") and all stored face photos?")) return;
+  const body = new URLSearchParams({ employee_id: empId });
+  fetch("/api/persons/delete/", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRFToken": "{{ csrf_token }}" },
+    body: body.toString()
+  })
+  .then(r => r.json())
+  .then(() => location.reload());
+}
+
+function purgeGuests() {
+  if (!confirm("Remove all temporary unenrolled guest profiles (PERSON-01, etc.) and their logs?")) return;
+  fetch("/api/persons/purge-guests/", {
+    method: "POST",
+    headers: { "X-CSRFToken": "{{ csrf_token }}" }
+  }).then(() => location.reload());
+}
+
+function openGalleryModal(containerId, title) {
+  document.getElementById("galleryTitle").textContent = title;
+  document.getElementById("galleryBody").innerHTML = document.getElementById(containerId).innerHTML;
+  $("#galleryModal").modal("show");
+}
+</script>
+{% endblock %}

@@ -1,0 +1,184 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block page_title %}Stress Detection in IT Professionals — Admin Portal{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'styles/bootstrap4/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'plugins/font-awesome-4.7.0/css/font-awesome.min.css' %}">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .admin-layout {
+      display: flex;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: 252px;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 200;
+      border-right: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .sidebar-brand {
+      padding: 22px 20px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .sidebar-brand .title {
+      font-size: 17px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: 0.2px;
+    }
+    .sidebar-brand .title span { color: #38bdf8; }
+    .sidebar-brand .sub {
+      font-size: 11px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-top: 3px;
+    }
+    .sidebar-nav {
+      list-style: none;
+      padding: 14px 12px;
+      margin: 0;
+      flex: 1;
+    }
+    .sidebar-nav li { margin-bottom: 4px; }
+    .sidebar-nav a {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    .sidebar-nav a:hover,
+    .sidebar-nav a.active {
+      background: rgba(56, 189, 248, 0.14);
+      color: #38bdf8;
+    }
+    .sidebar-nav a i { width: 18px; text-align: center; }
+    .sidebar-footer {
+      padding: 14px 16px;
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
+      font-size: 12.5px;
+      color: #94a3b8;
+    }
+    .main-area {
+      margin-left: 252px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .topbar {
+      background: #ffffff;
+      height: 62px;
+      padding: 0 28px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 150;
+    }
+    .topbar-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .content-pad {
+      padding: 24px 28px 48px;
+      flex: 1;
+    }
+    .card-exec {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .pill-high { background: #fee2e2; color: #b91c1c; }
+    .pill-mod { background: #fef3c7; color: #b45309; }
+    .pill-low { background: #d1fae5; color: #047857; }
+    .pill-info { background: #e0f2fe; color: #0369a1; }
+    @media (max-width: 991px) {
+      .sidebar { position: static; width: 100%; height: auto; }
+      .admin-layout { flex-direction: column; }
+      .main-area { margin-left: 0; }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="title" style="font-size:15px; line-height:1.3;">Stress Detection in <span>IT Professionals</span></div>
+        <div class="sub">Admin Portal</div>
+      </div>
+      <ul class="sidebar-nav">
+        <li><a href="{% url 'AdminDashboard' %}" class="{% if request.resolver_match.url_name == 'AdminDashboard' %}active{% endif %}"><i class="fa fa-tachometer"></i> Executive Dashboard</a></li>
+        <li><a href="{% url 'LiveMonitoring' %}" class="{% if request.resolver_match.url_name == 'LiveMonitoring' or request.resolver_match.url_name == 'UserLiveCameDetect' %}active{% endif %}"><i class="fa fa-video-camera"></i> Live Camera &amp; CCTV</a></li>
+        <li><a href="{% url 'AdminPersons' %}" class="{% if request.resolver_match.url_name == 'AdminPersons' %}active{% endif %}"><i class="fa fa-users"></i> People &amp; Face ID</a></li>
+        <li><a href="{% url 'AdminReports' %}" class="{% if request.resolver_match.url_name == 'AdminReports' %}active{% endif %}"><i class="fa fa-calendar"></i> Daily &amp; Monthly Reports</a></li>
+      </ul>
+      <div class="sidebar-footer">
+        <div class="mb-2"><i class="fa fa-user-circle mr-1"></i> Signed in: <strong>{{ request.session.admin_user|default:"admin" }}</strong></div>
+        <a href="{% url 'logout' %}" class="btn btn-outline-light btn-sm btn-block">
+          <i class="fa fa-sign-out mr-1"></i> Sign Out
+        </a>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-title">{% block topbar_title %}IT Workplace Stress Monitoring &amp; Analytics{% endblock %}</div>
+        <div class="d-flex align-items-center" style="gap: 10px;">
+          <a href="{% url 'LiveMonitoring' %}" class="btn btn-primary btn-sm">
+            <i class="fa fa-video-camera mr-1"></i> Live Camera
+          </a>
+          <a href="{% url 'export_excel_report' %}" class="btn btn-success btn-sm">
+            <i class="fa fa-file-excel-o mr-1"></i> Export Excel
+          </a>
+        </div>
+      </header>
+
+      <main class="content-pad">
+        {% block contents %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="{% static 'js/jquery-3.2.1.min.js' %}"></script>
+  <script src="{% static 'styles/bootstrap4/popper.js' %}"></script>
+  <script src="{% static 'styles/bootstrap4/bootstrap.min.js' %}"></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

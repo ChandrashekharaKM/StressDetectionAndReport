@@ -1,0 +1,90 @@
+{% extends 'admins/adminbase.html' %}
+
+{% block page_title %}Image Stress Test — Stress Detection in IT Professionals{% endblock %}
+{% block topbar_title %}Single Image Expression &amp; Stress Analysis{% endblock %}
+
+{% block contents %}
+<div class="row">
+  <div class="col-lg-5">
+    <div class="card-exec">
+      <h5 class="font-weight-bold mb-3">Upload Photo to Analyze</h5>
+      <form action="{% url 'UploadImageAction' %}" enctype="multipart/form-data" method="POST">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="small font-weight-bold">Person Identification Mode</label>
+          <select name="employee_id" class="form-control form-control-sm">
+            <option value="AUTO" selected>Auto-Identify Person from Photo (FaceNet Match)</option>
+            {% for emp in employees %}
+            <option value="{{ emp.employee_id }}">Manual Override: {{ emp.full_name }} ({{ emp.employee_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="small font-weight-bold">Select Image (.jpg / .png)</label>
+          <input type="file" name="file" accept="image/jpeg,image/png,image/bmp" required class="form-control-file">
+        </div>
+        <button class="btn btn-primary btn-sm btn-block" type="submit">
+          <i class="fa fa-upload mr-1"></i> Upload &amp; Detect Stress
+        </button>
+      </form>
+      {% if messages %}
+        <div class="mt-3">
+          {% for message in messages %}
+          <div class="alert alert-info py-2 px-3 small mb-1">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+
+    {% if latest_result %}
+    <div class="card-exec">
+      <h5 class="font-weight-bold mb-2">Latest Detection &amp; Identification</h5>
+      <p class="small mb-2">
+        <strong>Identified Person:</strong> {{ latest_result.full_name|default:"Unknown" }} ({{ latest_result.employee_id|default:"-" }})
+        {% if latest_result.is_enrolled %}<span class="pill pill-low ml-1">Matched ({% widthratio latest_result.match_score 1 100 %}%)</span>{% endif %}<br>
+        <strong>Emotion:</strong> {{ latest_result.emotion|title }} |
+        <strong>Stress:</strong> {{ latest_result.stress_level }} |
+        <strong>Confidence:</strong> {% widthratio latest_result.confidence 1 100 %}%
+      </p>
+      {% if latest_result.annotated_url %}
+      <img src="{{ latest_result.annotated_url }}" alt="Annotated face" style="max-width:100%; border-radius:8px;">
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card-exec">
+      <h5 class="font-weight-bold mb-3">Image Detection History</h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover">
+          <thead class="thead-dark">
+            <tr>
+              <th>Person</th>
+              <th>File</th>
+              <th>Result</th>
+              <th>Date</th>
+              <th>Preview</th>
+              <th>Re-Analyze</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for i in data %}
+            <tr>
+              <td>{{ i.username }}</td>
+              <td>{{ i.filename }}</td>
+              <td>{{ i.emotions }}</td>
+              <td>{{ i.cdate|date:"Y-m-d H:i" }}</td>
+              <td><img src="{{ i.file }}" width="42" height="38" style="object-fit:cover; border-radius:4px;"></td>
+              <td><a href="/UserEmotionsDetect/?imgname={{ i.filename }}" class="btn btn-outline-primary btn-sm py-0 px-2">View</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No images uploaded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

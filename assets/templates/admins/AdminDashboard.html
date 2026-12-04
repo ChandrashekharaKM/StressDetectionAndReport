@@ -1,0 +1,360 @@
+{% extends 'admins/adminbase.html' %}
+
+{% block page_title %}Executive Dashboard — Stress Detection in IT Professionals{% endblock %}
+{% block topbar_title %}Executive Wellness &amp; Stress Dashboard ({{ today_str }}){% endblock %}
+
+{% block extra_head %}
+<style>
+  .kpi-box {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 18px 20px;
+    border-top: 4px solid #0284c7;
+    margin-bottom: 18px;
+  }
+  .kpi-box.high { border-top-color: #dc2626; }
+  .kpi-box.mod { border-top-color: #d97706; }
+  .kpi-box.low { border-top-color: #059669; }
+  .kpi-box.alert { border-top-color: #991b1b; background: #fff5f5; }
+  .kpi-val { font-size: 28px; font-weight: 800; color: #0f172a; line-height: 1.2; }
+  .kpi-lbl { font-size: 12px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+  .bar-track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; transition: width 0.3s ease; }
+</style>
+{% endblock %}
+
+{% block contents %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="font-weight-bold mb-1">Daily Overview &amp; Executive Controls</h4>
+    <p class="text-muted small mb-0">Unique per-person daily tracking (no duplicates), sustained alerts, CEO dispatch &amp; employee messaging.</p>
+  </div>
+  <div class="d-flex flex-wrap" style="gap:8px;">
+    <button type="button" class="btn btn-danger btn-sm" data-toggle="modal" data-target="#ceoModal">
+      <i class="fa fa-envelope mr-1"></i> Send Report to CEO
+    </button>
+    <a href="{% url 'export_excel_report' %}?date={{ today_str }}&month={{ month_str }}" class="btn btn-success btn-sm">
+      <i class="fa fa-file-excel-o mr-1"></i> Extract as Excel (.xlsx)
+    </a>
+    <a href="{% url 'AdminReports' %}" class="btn btn-outline-primary btn-sm">
+      <i class="fa fa-calendar mr-1"></i> Monthly Stress Reports
+    </a>
+  </div>
+</div>
+
+<!-- Pending Employee Approvals Banner -->
+{% if pending_count > 0 %}
+<div class="alert alert-warning d-flex justify-content-between align-items-center">
+  <div>
+    <i class="fa fa-user-plus mr-2"></i>
+    <strong>{{ pending_count }} Employee Self-Registration(s) Pending Approval:</strong>
+    Review 100% verified face captures and approve profiles.
+  </div>
+  <a href="{% url 'AdminPersons' %}" class="btn btn-warning btn-sm font-weight-bold">Review &amp; Approve &rarr;</a>
+</div>
+{% endif %}
+
+<!-- Active Sustained Alerts -->
+<div id="dashAlertPanel" class="alert alert-danger" style="display:none;">
+  <div class="d-flex justify-content-between align-items-center">
+    <strong><i class="fa fa-bell mr-1"></i> Sustained High Stress Alerts Triggered:</strong>
+    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 bg-white" onclick="dismissAlert('')">
+      <i class="fa fa-check-circle mr-1"></i> Clear All Alerts
+    </button>
+  </div>
+  <ul id="dashAlertList" class="mb-0 mt-2 pl-4"></ul>
+</div>
+
+<!-- KPI Row -->
+<div class="row">
+  <div class="col-md-2 col-sm-6">
+    <div class="kpi-box">
+      <div class="kpi-lbl">People Today</div>
+      <div id="kpiPeople" class="kpi-val">{{ daily.totals.people_count }}</div>
+    </div>
+  </div>
+  <div class="col-md-2 col-sm-6">
+    <div class="kpi-box">
+      <div class="kpi-lbl">Detections Today</div>
+      <div id="kpiTodayDet" class="kpi-val">{{ daily.totals.total_detections }}</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="kpi-box high">
+      <div class="kpi-lbl">High Stress (Today)</div>
+      <div id="kpiHigh" class="kpi-val text-danger">{{ daily.totals.high_stress_count }}</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="kpi-box low">
+      <div class="kpi-lbl">Normal / Low Stress</div>
+      <div id="kpiLow" class="kpi-val text-success">{{ daily.totals.low_stress_count }}</div>
+    </div>
+  </div>
+  <div class="col-md-2 col-sm-6">
+    <div class="kpi-box alert">
+      <div class="kpi-lbl">Alerts Today</div>
+      <div id="kpiAlerts" class="kpi-val text-danger">{{ daily.totals.alert_count }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Today's Who-is-Who Report & Actions Taken -->
+<div class="card-exec">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+      <h5 class="font-weight-bold mb-0">Today's Per-Person Stress Report ({{ today_str }})</h5>
+      <small class="text-muted">One consolidated row per identified person per day — zero collisions or duplicate logs.</small>
+    </div>
+    <a href="{% url 'AdminPersons' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="fa fa-user-plus mr-1"></i> Manage Enrolled People ({{ enrolled_count }})
+    </a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle">
+      <thead class="thead-dark">
+        <tr>
+          <th>Person ID</th>
+          <th>Name</th>
+          <th>Camera</th>
+          <th>Detections</th>
+          <th>High / Mod / Low</th>
+          <th>Dominant Emotion</th>
+          <th>Stress Level</th>
+          <th>Peak Alert</th>
+          <th>Action Taken</th>
+          <th>Quick Actions</th>
+        </tr>
+      </thead>
+      <tbody id="dailyPersonBody">
+        {% for p in daily.persons %}
+        <tr>
+          <td><strong>{{ p.employee_id }}</strong></td>
+          <td>{{ p.full_name }}</td>
+          <td>{{ p.last_camera_id }}</td>
+          <td>{{ p.total_detections }}</td>
+          <td>
+            <span class="text-danger font-weight-bold">{{ p.high_stress_count }}</span> /
+            <span class="text-warning font-weight-bold">{{ p.moderate_stress_count }}</span> /
+            <span class="text-success font-weight-bold">{{ p.low_stress_count }}</span>
+          </td>
+          <td style="text-transform:capitalize;">{{ p.dominant_emotion }} ({{ p.avg_confidence_pct }}%)</td>
+          <td>
+            <span class="pill {% if 'High' in p.dominant_stress_category %}pill-high{% elif 'Moderate' in p.dominant_stress_category %}pill-mod{% else %}pill-low{% endif %}">
+              {{ p.dominant_stress_category }}
+            </span>
+          </td>
+          <td>{% if p.alert_count > 0 %}<span class="pill pill-high">{{ p.alert_count }} ({{ p.peak_sustained_seconds }}s)</span>{% else %}-{% endif %}</td>
+          <td><span class="pill pill-info">{{ p.action_taken }}</span></td>
+          <td>
+            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2"
+                    onclick="openPersonMessageModal('{{ p.employee_id|escapejs }}', '{{ p.full_name|escapejs }}', '{{ p.dominant_stress_category|escapejs }}')">
+              <i class="fa fa-paper-plane"></i> Message
+            </button>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="text-center text-muted py-4">No person detections recorded today yet. Open <strong>Live Camera &amp; CCTV</strong> to start monitoring.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row">
+  <div class="col-lg-5">
+    <div class="card-exec">
+      <h5 class="font-weight-bold mb-3">Overall Stress Distribution</h5>
+      <div class="d-flex justify-content-center mb-3">
+        <canvas id="stressPieCanvas" width="220" height="220"></canvas>
+      </div>
+      <div class="small">
+        <div class="d-flex justify-content-between mb-1"><span><span style="color:#dc2626;">&#9632;</span> High Stress</span><strong id="legHigh">0</strong></div>
+        <div class="d-flex justify-content-between mb-1"><span><span style="color:#d97706;">&#9632;</span> Moderate / Mild Stress</span><strong id="legMod">0</strong></div>
+        <div class="d-flex justify-content-between"><span><span style="color:#059669;">&#9632;</span> Low / No Stress</span><strong id="legLow">0</strong></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card-exec">
+      <h5 class="font-weight-bold mb-3">7-Emotion Breakdown</h5>
+      <div id="emotionChartBars"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Actions Taken Audit Trail -->
+<div class="card-exec">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="font-weight-bold mb-0">Actions Taken by Admin</h5>
+    <a href="{% url 'AdminReports' %}" class="small">View Full Reports &amp; History &rarr;</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-striped">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Action</th>
+          <th>Target Person</th>
+          <th>Recipient</th>
+          <th>Summary</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="actionsTableBody">
+        {% for a in actions %}
+        <tr>
+          <td>{{ a.timestamp|date:"Y-m-d H:i:s" }}</td>
+          <td><span class="pill pill-info">{{ a.action_type }}</span></td>
+          <td>{{ a.target_person.full_name|default:"-" }}</td>
+          <td>{{ a.recipient }}</td>
+          <td>{{ a.subject }}</td>
+          <td>{{ a.delivery_status }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-3">No administrative actions logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% include 'admins/partials/action_modals.html' %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function() {
+  const emotionColors = {
+    angry: "#dc2626", disgusted: "#b91c1c", fearful: "#ef4444",
+    sad: "#d97706", surprised: "#f59e0b", happy: "#059669", neutral: "#10b981"
+  };
+
+  function drawDonut(high, mod, low) {
+    const canvas = document.getElementById("stressPieCanvas");
+    const ctx = canvas.getContext("2d");
+    const cx = canvas.width / 2, cy = canvas.height / 2, r = 84;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const total = high + mod + low;
+    if (total === 0) {
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 26; ctx.stroke();
+      ctx.fillStyle = "#64748b"; ctx.font = "13px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("No Data Yet", cx, cy + 4);
+      return;
+    }
+    let start = -Math.PI / 2;
+    [{ v: high, c: "#dc2626" }, { v: mod, c: "#d97706" }, { v: low, c: "#059669" }].forEach(s => {
+      if (s.v <= 0) return;
+      const ang = (s.v / total) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(cx, cy, r, start, start + ang);
+      ctx.strokeStyle = s.c; ctx.lineWidth = 26; ctx.stroke();
+      start += ang;
+    });
+    ctx.fillStyle = "#0f172a"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(total, cx, cy + 2);
+    ctx.fillStyle = "#64748b"; ctx.font = "11px sans-serif";
+    ctx.fillText("Total Logs", cx, cy + 18);
+  }
+
+  function renderEmotionBars(counts) {
+    const container = document.getElementById("emotionChartBars");
+    const maxVal = Math.max(1, ...Object.values(counts || {}));
+    container.innerHTML = Object.keys(emotionColors).map(emo => {
+      const c = (counts && counts[emo]) || 0;
+      const pct = Math.round((c / maxVal) * 100);
+      return `<div class="mb-2">
+        <div class="d-flex justify-content-between small mb-1"><span style="text-transform:capitalize; font-weight:600;">${emo}</span><span>${c}</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background:${emotionColors[emo]};"></div></div>
+      </div>`;
+    }).join("");
+  }
+
+  function pillCls(stress) {
+    if (stress.indexOf("High") === 0) return "pill-high";
+    if (stress.indexOf("Moderate") === 0) return "pill-mod";
+    return "pill-low";
+  }
+
+  function refreshDashboard() {
+    fetch("/api/stress-logs/?date={{ today_str }}&month={{ month_str }}")
+      .then(r => r.json())
+      .then(data => {
+        const s = data.summary || {};
+        const dt = (data.daily && data.daily.totals) || {};
+        document.getElementById("kpiPeople").textContent = dt.people_count || 0;
+        document.getElementById("kpiTodayDet").textContent = dt.total_detections || 0;
+        document.getElementById("kpiHigh").textContent = dt.high_stress_count || 0;
+        document.getElementById("kpiLow").textContent = dt.low_stress_count || 0;
+        document.getElementById("kpiAlerts").textContent = dt.alert_count || 0;
+
+        document.getElementById("legHigh").textContent = s.high_stress_count || 0;
+        document.getElementById("legMod").textContent = s.moderate_stress_count || 0;
+        document.getElementById("legLow").textContent = s.low_stress_count || 0;
+        drawDonut(s.high_stress_count || 0, s.moderate_stress_count || 0, s.low_stress_count || 0);
+        renderEmotionBars(data.emotion_counts || {});
+
+        const alerts = data.recent_alerts || [];
+        const alertPanel = document.getElementById("dashAlertPanel");
+        if (alerts.length > 0) {
+          alertPanel.style.display = "block";
+          document.getElementById("dashAlertList").innerHTML = alerts.map(a =>
+            `<li class="mb-1">[${a.timestamp}] <strong>${a.employee_id}</strong> (${a.camera_id}) — ${a.dominant_emotion} (${a.confidence_score}%), sustained ${a.sustained_seconds}s
+             <button class="btn btn-xs btn-light ml-2 py-0 px-2" onclick="openPersonMessageModal('${a.employee_id}', '${a.employee_id}', 'High Stress')">Message</button>
+             <button class="btn btn-xs btn-outline-light ml-1 py-0 px-2" onclick="dismissAlert('${a.employee_id}')">Dismiss</button></li>`
+          ).join("");
+        } else {
+          alertPanel.style.display = "none";
+        }
+
+        const persons = (data.daily && data.daily.persons) || [];
+        const body = document.getElementById("dailyPersonBody");
+        if (persons.length > 0) {
+          body.innerHTML = persons.map(p => `
+            <tr>
+              <td><strong>${p.employee_id}</strong></td>
+              <td>${p.full_name}</td>
+              <td>${p.last_camera_id}</td>
+              <td>${p.total_detections}</td>
+              <td><span class="text-danger font-weight-bold">${p.high_stress_count}</span> / <span class="text-warning font-weight-bold">${p.moderate_stress_count}</span> / <span class="text-success font-weight-bold">${p.low_stress_count}</span></td>
+              <td style="text-transform:capitalize;">${p.dominant_emotion} (${p.avg_confidence_pct}%)</td>
+              <td><span class="pill ${pillCls(p.dominant_stress_category)}">${p.dominant_stress_category}</span></td>
+              <td>${p.alert_count > 0 ? `<span class="pill pill-high">${p.alert_count} (${p.peak_sustained_seconds}s)</span>` : "-"}</td>
+              <td><span class="pill pill-info">${p.action_taken}</span></td>
+              <td><button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="openPersonMessageModal('${p.employee_id}', '${p.full_name.replace(/'/g, "\\'")}', '${p.dominant_stress_category}')"><i class="fa fa-paper-plane"></i> Message</button></td>
+            </tr>
+          `).join("");
+        }
+
+        const actions = data.actions || [];
+        if (actions.length > 0) {
+          document.getElementById("actionsTableBody").innerHTML = actions.map(a => `
+            <tr>
+              <td>${a.timestamp}</td>
+              <td><span class="pill pill-info">${a.action_type}</span></td>
+              <td>${a.target_person}</td>
+              <td>${a.recipient}</td>
+              <td>${a.subject}</td>
+              <td>${a.delivery_status}</td>
+            </tr>
+          `).join("");
+        }
+      });
+  }
+
+  window.dismissAlert = function(empId) {
+    const body = new URLSearchParams(empId ? { employee_id: empId } : {});
+    fetch("/api/alerts/dismiss/", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRFToken": "{{ csrf_token }}" },
+      body: body.toString()
+    }).then(() => refreshDashboard());
+  };
+
+  refreshDashboard();
+  setInterval(refreshDashboard, 5000);
+})();
+</script>
+{% endblock %}

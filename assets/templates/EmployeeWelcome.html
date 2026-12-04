@@ -1,0 +1,61 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome Aboard — Registration Complete</title>
+  <link rel="stylesheet" href="{% static 'styles/bootstrap4/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'plugins/font-awesome-4.7.0/css/font-awesome.min.css' %}">
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(135deg, #0b1120 0%, #0f172a 60%, #064e3b 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .welcome-card {
+      max-width: 560px;
+      width: 100%;
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 42px 36px;
+      text-align: center;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+    }
+    .check-circle {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: #d1fae5;
+      color: #059669;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      margin-bottom: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="welcome-card">
+    <div class="check-circle"><i class="fa fa-check"></i></div>
+    <h2 class="font-weight-bold text-dark mb-2">Congratulations, {{ full_name }}!</h2>
+    <h5 class="text-success font-weight-bold mb-3">Welcome Aboard</h5>
+    <p class="text-muted mb-4">
+      Your profile (<strong>{{ employee_id }}</strong>) has completed <strong>100% biometric verification</strong>
+      ({{ photos_count }} verification photos securely stored, {{ verification_pct }}% consistency).
+    </p>
+    <div class="alert alert-warning small text-left mb-4">
+      <i class="fa fa-clock-o mr-1"></i>
+      <strong>Status: Pending Admin Approval.</strong><br>
+      An administrator will review and approve your profile shortly. You may now close this window.
+    </div>
+    <a href="{% url 'AdminLogin' %}" class="btn btn-outline-secondary btn-sm">Return to Portal Home</a>
+  </div>
+</body>
+</html>
